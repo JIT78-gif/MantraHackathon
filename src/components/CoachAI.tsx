@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { Brain, Send, TrendingUp, AlertTriangle, CheckCircle } from 'lucide-react';
+import { Brain, Send, TrendingUp, AlertTriangle, CheckCircle, Paperclip, Image } from 'lucide-react';
 import { ChatMessage } from './ChatMessage';
 import { TypingIndicator } from './TypingIndicator';
 
@@ -12,6 +12,7 @@ interface Message {
   isBot: boolean;
   timestamp: Date;
   type?: 'analysis' | 'warning' | 'success' | 'question';
+  image?: string;
 }
 
 interface TradeData {
@@ -77,14 +78,38 @@ export function CoachAI() {
     }, 1500);
   };
 
-  const addUserMessage = (content: string) => {
+  const addUserMessage = (content: string, image?: string) => {
     const newMessage: Message = {
       id: Date.now().toString(),
       content,
       isBot: false,
-      timestamp: new Date()
+      timestamp: new Date(),
+      image
     };
     setMessages(prev => [...prev, newMessage]);
+  };
+
+  const handleImageUpload = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const imageData = e.target?.result as string;
+      addUserMessage(`Uploaded image: ${file.name}`, imageData);
+      addBotMessage("I can see your image! This looks like a trading chart/screenshot. Feel free to continue with our conversation or ask me any questions about what I see.", 'analysis');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const triggerImageUpload = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (file) {
+        handleImageUpload(file);
+      }
+    };
+    input.click();
   };
 
   const handleSendMessage = () => {
@@ -257,6 +282,15 @@ export function CoachAI() {
       {/* Input Area */}
       <div className="border-t border-border bg-card p-4">
         <div className="max-w-4xl mx-auto flex gap-3">
+          <Button
+            onClick={triggerImageUpload}
+            variant="outline"
+            size="icon"
+            className="border-border hover:bg-secondary/80"
+            disabled={isTyping}
+          >
+            <Image className="h-4 w-4" />
+          </Button>
           <Input
             value={currentInput}
             onChange={(e) => setCurrentInput(e.target.value)}

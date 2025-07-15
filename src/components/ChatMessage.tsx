@@ -7,6 +7,7 @@ interface Message {
   isBot: boolean;
   timestamp: Date;
   type?: 'analysis' | 'warning' | 'success' | 'question';
+  image?: string;
 }
 
 interface ChatMessageProps {
@@ -59,6 +60,15 @@ export function ChatMessage({ message }: ChatMessageProps) {
       
       <Card className={`max-w-[80%] p-4 ${getMessageStyles()}`}>
         <div className="space-y-2">
+          {message.image && (
+            <div className="rounded-lg overflow-hidden border border-border">
+              <img 
+                src={message.image} 
+                alt="Uploaded content" 
+                className="w-full max-w-sm h-auto object-cover"
+              />
+            </div>
+          )}
           <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
             {message.content}
           </p>
