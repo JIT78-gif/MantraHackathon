@@ -2,7 +2,9 @@ import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { Brain, Send, TrendingUp, AlertTriangle, CheckCircle, Paperclip, Image } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
+import { Brain, Send, TrendingUp, AlertTriangle, CheckCircle, Paperclip, Image, X } from 'lucide-react';
 import { ChatMessage } from './ChatMessage';
 import { TypingIndicator } from './TypingIndicator';
 
@@ -40,6 +42,11 @@ export function CoachAI() {
     accountSize: null,
     trades: []
   });
+  
+  // Image upload states
+  const [showImageDialog, setShowImageDialog] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<{ file: File; data: string } | null>(null);
+  const [imageText, setImageText] = useState('');
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -117,8 +124,8 @@ export function CoachAI() {
     const reader = new FileReader();
     reader.onload = (e) => {
       const imageData = e.target?.result as string;
-      addUserMessage(`Uploaded image: ${file.name}`, imageData);
-      addBotMessage("I can see your image! This looks like a trading chart/screenshot. Feel free to continue with our conversation or ask me any questions about what I see.", 'analysis');
+      setSelectedImage({ file, data: imageData });
+      setShowImageDialog(true);
     };
     reader.readAsDataURL(file);
   };
@@ -134,6 +141,25 @@ export function CoachAI() {
       }
     };
     input.click();
+  };
+
+  const handleSendImageWithText = () => {
+    if (!selectedImage) return;
+    
+    const messageText = imageText.trim() || `Uploaded image: ${selectedImage.file.name}`;
+    addUserMessage(messageText, selectedImage.data);
+    addBotMessage("I can see your image! This looks like a trading chart/screenshot. Feel free to continue with our conversation or ask me any questions about what I see.", 'analysis');
+    
+    // Reset states
+    setShowImageDialog(false);
+    setSelectedImage(null);
+    setImageText('');
+  };
+
+  const handleCancelImageUpload = () => {
+    setShowImageDialog(false);
+    setSelectedImage(null);
+    setImageText('');
   };
 
   const handleSendMessage = () => {
@@ -332,6 +358,77 @@ export function CoachAI() {
           </Button>
         </div>
       </div>
+
+      {/* Image Upload Dialog */}
+      <Dialog open={showImageDialog} onOpenChange={setShowImageDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <div className="flex items-center justify-between">
+              <DialogTitle>Add Image with Text</DialogTitle>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={handleCancelImageUpload}
+                className="h-6 w-6"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          </DialogHeader>
+          
+          {selectedImage && (
+            <div className="space-y-4">
+              {/* Image Preview */}
+              <div className="rounded-lg overflow-hidden border border-border">
+                <img 
+                  src={selectedImage.data} 
+                  alt="Preview" 
+                  className="w-full h-48 object-cover"
+                />
+              </div>
+              
+              {/* Text Input */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-foreground">
+                  Add a message (optional)
+                </label>
+                <Textarea
+                  value={imageText}
+                  onChange={(e) => setImageText(e.target.value)}
+                  placeholder="Describe your image or ask a question..."
+                  className="min-h-[80px] resize-none"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                      e.preventDefault();
+                      handleSendImageWithText();
+                    }
+                  }}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Press Cmd/Ctrl + Enter to send
+                </p>
+              </div>
+              
+              {/* Action Buttons */}
+              <div className="flex gap-2 justify-end">
+                <Button
+                  variant="outline"
+                  onClick={handleCancelImageUpload}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleSendImageWithText}
+                  className="bg-primary hover:bg-primary/90"
+                >
+                  <Send className="h-4 w-4 mr-2" />
+                  Send
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
