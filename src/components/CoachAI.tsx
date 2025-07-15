@@ -78,6 +78,27 @@ export function CoachAI() {
     }, 1500);
   };
 
+  const sendToWebhook = async (content: string, image?: string) => {
+    try {
+      const payload = {
+        message: content,
+        image: image || null,
+        timestamp: new Date().toISOString(),
+        type: 'user_message'
+      };
+      
+      await fetch('http://localhost:5678/webhook-test/b6e0036e-25b8-4395-8a64-b3aa72f1c2bb', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload)
+      });
+    } catch (error) {
+      console.error('Failed to send to webhook:', error);
+    }
+  };
+
   const addUserMessage = (content: string, image?: string) => {
     const newMessage: Message = {
       id: Date.now().toString(),
@@ -87,6 +108,9 @@ export function CoachAI() {
       image
     };
     setMessages(prev => [...prev, newMessage]);
+    
+    // Send to webhook
+    sendToWebhook(content, image);
   };
 
   const handleImageUpload = (file: File) => {
