@@ -1,5 +1,7 @@
 import { Brain, User, TrendingUp, AlertTriangle, CheckCircle, HelpCircle } from 'lucide-react';
 import { Card } from '@/components/ui/card';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 interface Message {
   id: string;
@@ -32,33 +34,78 @@ export function ChatMessage({ message }: ChatMessageProps) {
     }
   };
 
-  const getMessageStyles = () => {
-    if (message.isBot) {
-      switch (message.type) {
-        case 'warning':
-          return 'bg-yellow-500/10 border-yellow-500/20';
-        case 'success':
-          return 'bg-success/10 border-success/20';
-        case 'analysis':
-          return 'bg-primary/10 border-primary/20';
-        default:
-          return 'bg-secondary border-border';
-      }
-    }
-    return 'bg-primary/10 border-primary/20 ml-auto';
+  // Custom renderer components for markdown
+  const MarkdownComponents = {
+    h1: ({ node, ...props }: any) => <h1 className="text-2xl font-bold mt-6 mb-4 flex items-center gap-2" {...props} />,
+    h2: ({ node, ...props }: any) => <h2 className="text-xl font-bold mt-5 mb-3 flex items-center gap-2" {...props} />,
+    h3: ({ node, ...props }: any) => <h3 className="text-lg font-bold mt-4 mb-2 flex items-center gap-2" {...props} />,
+    p: ({ node, ...props }: any) => <p className="my-3 leading-relaxed" {...props} />,
+    ul: ({ node, ...props }: any) => <ul className="list-disc pl-6 my-3 space-y-1" {...props} />,
+    ol: ({ node, ...props }: any) => <ol className="list-decimal pl-6 my-3 space-y-1" {...props} />,
+    li: ({ node, ...props }: any) => <li className="my-1" {...props} />,
+    blockquote: ({ node, ...props }: any) => (
+      <blockquote className="border-l-4 border-primary pl-4 my-4 py-1 text-muted-foreground italic" {...props} />
+    ),
+    code: ({ node, inline, ...props }: any) => (
+      inline ? 
+        <code className="bg-secondary/50 px-1.5 py-0.5 rounded text-sm font-mono" {...props} /> : 
+        <pre className="bg-secondary/50 p-4 rounded-md my-4 overflow-x-auto">
+          <code className="text-sm font-mono" {...props} />
+        </pre>
+    ),
+    hr: () => <hr className="my-6 border-border" />,
+    table: ({ node, ...props }: any) => (
+      <div className="overflow-x-auto my-4">
+        <table className="w-full border-collapse" {...props} />
+      </div>
+    ),
+    th: ({ node, ...props }: any) => <th className="border border-border px-4 py-2 bg-secondary font-bold" {...props} />,
+    td: ({ node, ...props }: any) => <td className="border border-border px-4 py-2" {...props} />,
   };
 
-  return (
-    <div className={`flex gap-3 animate-fade-in ${message.isBot ? '' : 'flex-row-reverse'}`}>
-      <div className="flex-shrink-0">
-        <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-          message.isBot ? 'bg-primary/20' : 'bg-secondary'
-        }`}>
-          {getMessageIcon()}
+  if (message.isBot) {
+    // Render bot message in a ChatGPT-like style without the box
+    return (
+      <div className="w-full my-6 animate-fade-in">
+        <div className="max-w-3xl mx-auto">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="w-8 h-8 rounded-full flex items-center justify-center bg-primary/20">
+              {getMessageIcon()}
+            </div>
+            <span className="font-medium text-foreground">CoachAI</span>
+            <span className="text-xs text-muted-foreground ml-auto">{message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+          </div>
+          {message.image && (
+            <div className="rounded-lg overflow-hidden mb-4 ml-11">
+              <img 
+                src={message.image} 
+                alt="Uploaded content" 
+                className="w-full max-w-md h-auto object-cover"
+              />
+            </div>
+          )}
+          <div className="prose prose-invert max-w-none text-foreground text-base leading-relaxed ml-11">
+            <ReactMarkdown 
+              remarkPlugins={[remarkGfm]}
+              components={MarkdownComponents}
+            >
+              {message.content}
+            </ReactMarkdown>
+          </div>
         </div>
       </div>
-      
-      <Card className={`max-w-[80%] p-4 ${getMessageStyles()}`}>
+    );
+  }
+
+  // User message as chat bubble
+  return (
+    <div className="flex gap-3 animate-fade-in flex-row-reverse">
+      <div className="flex-shrink-0">
+        <div className="w-10 h-10 rounded-full flex items-center justify-center bg-secondary">
+          <User className="h-5 w-5" />
+        </div>
+      </div>
+      <Card className="max-w-[80%] p-4 bg-primary/10 border-primary/20 ml-auto">
         <div className="space-y-2">
           {message.image && (
             <div className="rounded-lg overflow-hidden border border-border">
@@ -73,7 +120,7 @@ export function ChatMessage({ message }: ChatMessageProps) {
             {message.content}
           </p>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>{message.isBot ? 'CoachAI' : 'You'}</span>
+            <span>You</span>
             <span>•</span>
             <span>{message.timestamp.toLocaleTimeString([], { 
               hour: '2-digit', 
