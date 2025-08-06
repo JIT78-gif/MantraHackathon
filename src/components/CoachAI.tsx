@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { Brain, Send, TrendingUp, AlertTriangle, CheckCircle, Paperclip, Image, X } from 'lucide-react';
+import { Play, Send, TrendingUp, AlertTriangle, CheckCircle, Paperclip, X } from 'lucide-react';
 import { ChatMessage } from './ChatMessage';
 import { TypingIndicator } from './TypingIndicator';
 
@@ -14,7 +14,13 @@ interface Message {
   isBot: boolean;
   timestamp: Date;
   type?: 'analysis' | 'warning' | 'success' | 'question';
-  image?: string;
+  video?: string;
+  videoMetadata?: {
+    filename: string;
+    duration: number;
+    fileSize: number;
+    format: string;
+  };
 }
 
 interface TradeData {
@@ -43,10 +49,11 @@ export function CoachAI() {
     trades: []
   });
   
-  // Image upload states
-  const [showImageDialog, setShowImageDialog] = useState(false);
-  const [selectedImage, setSelectedImage] = useState<{ file: File; data: string } | null>(null);
-  const [imageText, setImageText] = useState('');
+  // Video upload states
+  const [showVideoDialog, setShowVideoDialog] = useState(false);
+  const [selectedVideo, setSelectedVideo] = useState<{ file: File; data: string } | null>(null);
+  const [videoText, setVideoText] = useState('');
+  const [videoMetadata, setVideoMetadata] = useState<Message['videoMetadata'] | null>(null);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -62,19 +69,21 @@ export function CoachAI() {
     // Start with greeting
     if (step === 'greeting') {
       setTimeout(() => {
-        addBotMessage(`# 👋 Welcome to CoachAI Trading Mentor
+      addBotMessage(`# 🎥 Welcome to AI Video Analysis
 
-## 🤖 Your Personal Trading Analyst
+## 🤖 Your Personal Video Analysis Assistant
 
-Hello! I'm CoachAI, your personal trading performance analyst. I'm here to help you:
+Hello! I'm your AI Video Analysis Assistant. I can analyze videos to detect events and check guideline adherence.
 
-- **Review** your My FundedFirm trades
-- **Identify** any potential rule violations
-- **Improve** your trading strategy and performance
+**What I can do:**
+- **Detect Events** in your video content
+- **Identify Violations** of guidelines or regulations  
+- **Summarize Content** with timestamps and details
+- **Analyze Compliance** against specific rules
 
-> **Getting Started:** I'll guide you through a simple process to analyze your trading performance and provide actionable insights.
+> **Getting Started:** Upload a video file using the attachment button and I'll provide detailed analysis of events, violations, and compliance.
 
-Are you ready to get started?`,
+Please upload a video to begin analysis.`,
           'question'
         );
       }, 1000);
@@ -96,13 +105,14 @@ Are you ready to get started?`,
     }, 1500);
   };
 
-  const sendToWebhook = async (content: string, image?: string) => {
+  const sendToWebhook = async (content: string, video?: string, videoMetadata?: Message['videoMetadata']) => {
     try {
       const payload = {
         message: content,
-        image: image || null,
+        video: video || null,
+        videoMetadata: videoMetadata || null,
         timestamp: new Date().toISOString(),
-        type: 'user_message'
+        type: 'video_analysis_request'
       };
       
       // Create an AbortController to handle timeout
@@ -144,13 +154,14 @@ Are you ready to get started?`,
     }
   };
 
-  const addUserMessage = async (content: string, image?: string) => {
+  const addUserMessage = async (content: string, video?: string, videoMetadata?: Message['videoMetadata']) => {
     const newMessage: Message = {
       id: Date.now().toString(),
       content,
       isBot: false,
       timestamp: new Date(),
-      image
+      video,
+      videoMetadata
     };
     setMessages(prev => [...prev, newMessage]);
     
@@ -168,7 +179,7 @@ Are you ready to get started?`,
       
       // Race between the webhook response and the timeout
       const webhookResponse = await Promise.race([
-        sendToWebhook(content, image),
+        sendToWebhook(content, video, videoMetadata),
         timeoutPromise
       ]);
       
@@ -198,56 +209,75 @@ Are you ready to get started?`,
     }
   };
 
-  const handleImageUpload = (file: File) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const imageData = e.target?.result as string;
-      setSelectedImage({ file, data: imageData });
-      setShowImageDialog(true);
-    };
-    reader.readAsDataURL(file);
+  const handleVideoUpload = (file: File) => {
+    const videoFormats = ['video/mp4', 'video/avi', 'video/mov', 'video/webm', 'video/mkv', 'video/flv'];
+    if (file && videoFormats.includes(file.type)) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const videoData = e.target?.result as string;
+        setSelectedVideo({ file, data: videoData });
+        
+        // Create a video element to extract metadata
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.onloadedmetadata = () => {
+          setVideoMetadata({
+            filename: file.name,
+            duration: video.duration,
+            fileSize: file.size,
+            format: file.type.split('/')[1]
+          });
+        };
+        video.src = videoData;
+        
+        setShowVideoDialog(true);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
-  const triggerImageUpload = () => {
+  const triggerVideoUpload = () => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'image/*';
+    input.accept = 'video/*';
     input.onchange = (e) => {
       const file = (e.target as HTMLInputElement).files?.[0];
       if (file) {
-        handleImageUpload(file);
+        handleVideoUpload(file);
       }
     };
     input.click();
   };
 
-  const handleSendImageWithText = async () => {
-    if (!selectedImage) return;
+  const handleSendVideoWithText = async () => {
+    if (!selectedVideo || !videoMetadata) return;
     
-    const messageText = imageText.trim() || `Uploaded image: ${selectedImage.file.name}`;
+    const messageText = videoText.trim() || `Please analyze this video: ${selectedVideo.file.name}`;
     
     // Reset states immediately for better UX
-    setShowImageDialog(false);
-    const imageData = selectedImage.data;
-    setSelectedImage(null);
-    setImageText('');
+    setShowVideoDialog(false);
+    const videoData = selectedVideo.data;
+    const metadata = videoMetadata;
+    setSelectedVideo(null);
+    setVideoText('');
+    setVideoMetadata(null);
     
     // Wait for the webhook response
-    const webhookResponseReceived = await addUserMessage(messageText, imageData);
+    const webhookResponseReceived = await addUserMessage(messageText, videoData, metadata);
     
     // Only add our standard bot message if we didn't get a webhook response
-    // This allows the webhook response to potentially replace our standard bot response
     if (!webhookResponseReceived) {
-      addBotMessage("I can see your image! This looks like a trading chart/screenshot. Feel free to continue with our conversation or ask me any questions about what I see.", 'analysis');
+      addBotMessage("I've received your video and am analyzing it for events and guideline adherence. Please wait while I process the content...", 'analysis');
     } else {
-      console.log('Using webhook response for image instead of standard message');
+      console.log('Using webhook response for video instead of standard message');
     }
   };
 
-  const handleCancelImageUpload = () => {
-    setShowImageDialog(false);
-    setSelectedImage(null);
-    setImageText('');
+  const handleCancelVideoUpload = () => {
+    setShowVideoDialog(false);
+    setSelectedVideo(null);
+    setVideoText('');
+    setVideoMetadata(null);
   };
 
   const handleSendMessage = async () => {
@@ -548,12 +578,12 @@ How does this action plan sound to you?`,
       <div className="border-b border-border bg-card p-4">
         <div className="max-w-4xl mx-auto flex items-center gap-3">
           <div className="relative">
-            <Brain className="h-8 w-8 text-primary animate-pulse-glow" />
+            <Play className="h-8 w-8 text-primary animate-pulse-glow" />
             <div className="absolute inset-0 bg-primary/20 rounded-full blur-md animate-pulse-glow" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-foreground">CoachAI</h1>
-            <p className="text-sm text-muted-foreground">Trading Performance Analyst</p>
+            <h1 className="text-xl font-bold text-foreground">AI Video Analysis</h1>
+            <p className="text-sm text-muted-foreground">Event Recognition & Guideline Adherence</p>
           </div>
           <div className="ml-auto flex items-center gap-2">
             <div className="flex items-center gap-1 text-sm text-muted-foreground">
@@ -579,13 +609,13 @@ How does this action plan sound to you?`,
       <div className="border-t border-border bg-card p-4">
         <div className="max-w-4xl mx-auto flex gap-3">
           <Button
-            onClick={triggerImageUpload}
+            onClick={triggerVideoUpload}
             variant="outline"
             size="icon"
             className="border-border hover:bg-secondary/80"
             disabled={isTyping}
           >
-            <Image className="h-4 w-4" />
+            <Paperclip className="h-4 w-4" />
           </Button>
           <Input
             value={currentInput}
@@ -605,16 +635,16 @@ How does this action plan sound to you?`,
         </div>
       </div>
 
-      {/* Image Upload Dialog */}
-      <Dialog open={showImageDialog} onOpenChange={setShowImageDialog}>
+      {/* Video Upload Dialog */}
+      <Dialog open={showVideoDialog} onOpenChange={setShowVideoDialog}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <div className="flex items-center justify-between">
-              <DialogTitle>Add Image with Text</DialogTitle>
+              <DialogTitle>Add Video with Text</DialogTitle>
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={handleCancelImageUpload}
+                onClick={handleCancelVideoUpload}
                 className="h-6 w-6"
               >
                 <X className="h-4 w-4" />
@@ -622,16 +652,26 @@ How does this action plan sound to you?`,
             </div>
           </DialogHeader>
           
-          {selectedImage && (
+          {selectedVideo && (
             <div className="space-y-4">
-              {/* Image Preview */}
+              {/* Video Preview */}
               <div className="rounded-lg overflow-hidden border border-border">
-                <img 
-                  src={selectedImage.data} 
-                  alt="Preview" 
+                <video 
+                  src={selectedVideo.data} 
+                  controls
                   className="w-full h-48 object-cover"
                 />
               </div>
+              
+              {/* Video Metadata */}
+              {videoMetadata && (
+                <div className="text-xs text-muted-foreground space-y-1">
+                  <p><strong>File:</strong> {videoMetadata.filename}</p>
+                  <p><strong>Duration:</strong> {Math.round(videoMetadata.duration)}s</p>
+                  <p><strong>Size:</strong> {(videoMetadata.fileSize / 1024 / 1024).toFixed(1)}MB</p>
+                  <p><strong>Format:</strong> {videoMetadata.format.toUpperCase()}</p>
+                </div>
+              )}
               
               {/* Text Input */}
               <div className="space-y-2">
@@ -639,14 +679,14 @@ How does this action plan sound to you?`,
                   Add a message (optional)
                 </label>
                 <Textarea
-                  value={imageText}
-                  onChange={(e) => setImageText(e.target.value)}
-                  placeholder="Describe your image or ask a question..."
+                  value={videoText}
+                  onChange={(e) => setVideoText(e.target.value)}
+                  placeholder="Describe what you'd like me to analyze in this video..."
                   className="min-h-[80px] resize-none"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                       e.preventDefault();
-                      handleSendImageWithText();
+                      handleSendVideoWithText();
                     }
                   }}
                 />
@@ -659,16 +699,16 @@ How does this action plan sound to you?`,
               <div className="flex gap-2 justify-end">
                 <Button
                   variant="outline"
-                  onClick={handleCancelImageUpload}
+                  onClick={handleCancelVideoUpload}
                 >
                   Cancel
                 </Button>
                 <Button
-                  onClick={handleSendImageWithText}
+                  onClick={handleSendVideoWithText}
                   className="bg-primary hover:bg-primary/90"
                 >
                   <Send className="h-4 w-4 mr-2" />
-                  Send
+                  Send Video
                 </Button>
               </div>
             </div>

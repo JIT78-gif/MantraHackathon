@@ -9,7 +9,13 @@ interface Message {
   isBot: boolean;
   timestamp: Date;
   type?: 'analysis' | 'warning' | 'success' | 'question';
-  image?: string;
+  video?: string;
+  videoMetadata?: {
+    filename: string;
+    duration: number;
+    fileSize: number;
+    format: string;
+  };
 }
 
 interface ChatMessageProps {
@@ -75,13 +81,18 @@ export function ChatMessage({ message }: ChatMessageProps) {
             <span className="font-medium text-foreground">CoachAI</span>
             <span className="text-xs text-muted-foreground ml-auto">{message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
           </div>
-          {message.image && (
+          {message.video && (
             <div className="rounded-lg overflow-hidden mb-4 ml-11">
-              <img 
-                src={message.image} 
-                alt="Uploaded content" 
+              <video 
+                src={message.video} 
+                controls
                 className="w-full max-w-md h-auto object-cover"
               />
+              {message.videoMetadata && (
+                <div className="mt-2 text-xs text-muted-foreground">
+                  {message.videoMetadata.filename} • {Math.round(message.videoMetadata.duration)}s • {(message.videoMetadata.fileSize / 1024 / 1024).toFixed(1)}MB
+                </div>
+              )}
             </div>
           )}
           <div className="prose prose-invert max-w-none text-foreground text-base leading-relaxed ml-11">
@@ -107,13 +118,18 @@ export function ChatMessage({ message }: ChatMessageProps) {
       </div>
       <Card className="max-w-[80%] p-4 bg-primary/10 border-primary/20 ml-auto">
         <div className="space-y-2">
-          {message.image && (
+          {message.video && (
             <div className="rounded-lg overflow-hidden border border-border">
-              <img 
-                src={message.image} 
-                alt="Uploaded content" 
+              <video 
+                src={message.video} 
+                controls
                 className="w-full max-w-sm h-auto object-cover"
               />
+              {message.videoMetadata && (
+                <div className="mt-2 text-xs text-muted-foreground">
+                  {message.videoMetadata.filename} • {Math.round(message.videoMetadata.duration)}s
+                </div>
+              )}
             </div>
           )}
           <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
